@@ -25,9 +25,16 @@ class HistoryPortfolio(ok.Portfolio):
             raise ValueError("History needs at least three finite monthly returns >= -1")
         self._history = pd.Series(values, index=pd.period_range(start_month, periods=len(values), freq="M"))
         self._history_ccy = ccy
-        self.first_date = self._history.index[0].to_timestamp()
-        self.last_date = self._history.index[-1].to_timestamp()
+        self._history_revision = 0  # FinPlan tracks reloads, but frozen observations never change.
         self._symbol = "frozen_history.PF"
+
+    @property
+    def first_date(self) -> pd.Timestamp:
+        return self._history.index[0].to_timestamp()
+
+    @property
+    def last_date(self) -> pd.Timestamp:
+        return self._history.index[-1].to_timestamp()
 
     @property
     def ror(self) -> pd.Series:

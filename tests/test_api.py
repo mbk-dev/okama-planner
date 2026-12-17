@@ -3,9 +3,11 @@
 import json
 import socket
 
+import pandas as pd
 import pytest
 
 from okama_planner import PlanInputs, forecast
+from okama_planner.history import HistoryPortfolio
 from okama_planner.inputs import AssetIn, BudgetItemIn, GoalIn, Rates
 from okama_planner.ledger.build import build_ledger
 
@@ -53,11 +55,24 @@ def run(value: PlanInputs) -> dict:
     )
 
 
-def test_offline_forecast_has_hand_computed_flows_and_balances(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     def forbidden(*args: object, **kwargs: object) -> None:
         raise AssertionError("offline calculation opened a network socket")
 
     monkeypatch.setattr(socket.socket, "connect", forbidden)
+
+
+def test_frozen_history_preserves_months_and_returns(offline: None) -> None:
+    portfolio = HistoryPortfolio(start_month="2020-01", returns=[0.0, 0.01, 0.02], ccy="USD")
+
+    assert portfolio.first_date == pd.Timestamp("2020-01-01")
+    assert portfolio.last_date == pd.Timestamp("2020-03-01")
+    expected = pd.Series([0.0, 0.01, 0.02], index=pd.PeriodIndex(["2020-01", "2020-02", "2020-03"], freq="M"))
+    pd.testing.assert_series_equal(portfolio.ror, expected)
+
+
+def test_offline_forecast_has_hand_computed_flows_and_balances(offline: None) -> None:
     result = run(inputs())
     assert result["metrics"]["terminal_p50"] == pytest.approx(11400)
     assert result["metrics"]["probability_of_success"] == 1
