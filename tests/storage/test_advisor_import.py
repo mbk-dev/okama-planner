@@ -60,7 +60,7 @@ def test_complete_import_and_idempotent_readback(tmp_path: Path) -> None:
     with sqlite3.connect(target) as db:
         assert db.execute("SELECT name,birth_year FROM person").fetchone() == ("Synthetic Child", 2010)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0003",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0004",)
 
 
 def test_conflicting_import_is_atomic(tmp_path: Path) -> None:

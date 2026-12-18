@@ -104,7 +104,7 @@ def test_upgrade_preserves_previous_schema_data(tmp_path: Path) -> None:
                 "c-0001",
                 "Synthetic One",
             )
-            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0003"
+            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0004"
 
 
 def test_declared_current_revision_requires_complete_schema(tmp_path: Path) -> None:
@@ -175,3 +175,22 @@ def test_open_rejects_missing_identity_constraints(tmp_path: Path, missing: str)
         db.executescript(script)
     with pytest.raises(ValueError, match="schema"):
         PlannerStore.open(path)
+
+
+def test_registry_portfolio_without_plan(tmp_path: Path) -> None:
+    from okama_planner.storage import PlannerStore
+
+    path = tmp_path / "models.db"
+    with PlannerStore.initialize(path), sqlite3.connect(path) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute(
+            "INSERT INTO client_registry(code,full_name,created_at) "
+            "VALUES ('c-0001','Test',CURRENT_TIMESTAMP)"
+        )
+        sql = "INSERT INTO planner_client_portfolio(registry_id,label,payload) VALUES (?, 'Model', '{}')"
+        db.execute(sql, (1,))
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(sql, (1,))
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(sql, (2,))
+        assert db.execute("SELECT count(*) FROM planner_client").fetchone() == (0,)

@@ -116,3 +116,14 @@ class PlanRun(Base):
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     source_digest: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ClientPortfolio(Base):
+    """A named model owned by a registry entry independently of plan snapshots."""
+
+    __tablename__ = "planner_client_portfolio"
+    __table_args__ = (UniqueConstraint("registry_id", "label"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registry_id: Mapped[int] = mapped_column(ForeignKey("client_registry.id"))
+    label: Mapped[str]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
