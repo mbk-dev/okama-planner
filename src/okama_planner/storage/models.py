@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -122,8 +122,32 @@ class ClientPortfolio(Base):
     """A named model owned by a registry entry independently of plan snapshots."""
 
     __tablename__ = "planner_client_portfolio"
-    __table_args__ = (UniqueConstraint("registry_id", "label"),)
+    __table_args__ = (
+        UniqueConstraint("registry_id", "label"),
+        Index("ix_model_owner", "registry_id", "id", unique=True),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     registry_id: Mapped[int] = mapped_column(ForeignKey("client_registry.id"))
     label: Mapped[str]
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class ClientIPS(Base):
+    """One standalone investment policy document, optionally linked to its owner's model."""
+
+    __tablename__ = "planner_client_ips"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["registry_id", "portfolio_id"],
+            ["planner_client_portfolio.registry_id", "planner_client_portfolio.id"],
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registry_id: Mapped[int] = mapped_column(ForeignKey("client_registry.id"))
+    portfolio_id: Mapped[int | None]
+    pdf_sha256: Mapped[str] = mapped_column(unique=True)
+    created_on: Mapped[date]
+    goals: Mapped[str | None]
+    base_currency: Mapped[str | None]
+    restrictions: Mapped[str | None]
+    investment_profile: Mapped[str | None]

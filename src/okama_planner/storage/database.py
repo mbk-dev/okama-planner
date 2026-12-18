@@ -22,8 +22,8 @@ from .meetings import MeetingMethods
 from .models import Base
 from . import advisor_models  # noqa: F401 - register typed advisory history in the shared metadata
 
-HEAD = "0004"
-REVISIONS = {"0001", "0002", "0003", HEAD}
+HEAD = "0005"
+REVISIONS = {"0001", "0002", "0003", "0004", HEAD}
 # Alembic command/env module proxies are shared within one Python process.
 _MIGRATION_LOCK = RLock()
 

@@ -104,7 +104,7 @@ def test_upgrade_preserves_previous_schema_data(tmp_path: Path) -> None:
                 "c-0001",
                 "Synthetic One",
             )
-            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0004"
+            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0005"
 
 
 def test_declared_current_revision_requires_complete_schema(tmp_path: Path) -> None:
@@ -194,3 +194,41 @@ def test_registry_portfolio_without_plan(tmp_path: Path) -> None:
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(sql, (2,))
         assert db.execute("SELECT count(*) FROM planner_client").fetchone() == (0,)
+
+
+def test_ips_upgrade_keeps_models_and_enforces_document_identity(tmp_path: Path) -> None:
+    from alembic import command
+    from okama_planner.storage import upgrade_database
+    from okama_planner.storage.database import make_engine, migration_config
+
+    path = tmp_path / "models.db"
+    path.touch()
+    engine = make_engine(path)
+    with engine.begin() as connection:
+        command.upgrade(migration_config(connection), "0004")
+        connection.exec_driver_sql(
+            "INSERT INTO client_registry (code, full_name, created_at) VALUES "
+            "('c-0001','One','2026-01-01'),('c-0002','Two','2026-01-01')"
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO planner_client_portfolio (registry_id,label,payload) VALUES (1,'Model','{}')"
+        )
+    engine.dispose()
+    upgrade_database(path)
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        assert db.execute("SELECT label FROM planner_client_portfolio").fetchone() == ("Model",)
+        insert = (
+            "INSERT INTO planner_client_ips (registry_id,portfolio_id,pdf_sha256,created_on,goals) "
+            "VALUES (?,?,?,'2026-01-01','Income')"
+        )
+        db.execute(insert, (1, 1, "a" * 64))
+        db.execute(insert, (1, None, "b" * 64))
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            db.execute(insert, (1, None, "a" * 64))
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            db.execute(insert, (2, 1, "c" * 64))
+        assert db.execute("SELECT investment_profile FROM planner_client_ips").fetchall() == [
+            (None,),
+            (None,),
+        ]
